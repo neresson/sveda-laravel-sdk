@@ -2,6 +2,8 @@
 
 namespace Sveda\LaravelClient\Tests\Feature;
 
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Mcp\Server\Methods\Discover;
 use Sveda\LaravelClient\Contracts\HostTool;
 use Sveda\LaravelClient\Facades\SvedaClient;
 use Sveda\LaravelClient\Tests\Fixtures\EchoHostTool;
@@ -84,7 +86,7 @@ final class HostMcpServerTest extends TestCase
                     return 'Delete a post.';
                 }
 
-                public function schema(\Illuminate\Contracts\JsonSchema\JsonSchema $schema): array
+                public function schema(JsonSchema $schema): array
                 {
                     return [
                         'post_id' => $schema->integer()->required(),
@@ -120,6 +122,32 @@ final class HostMcpServerTest extends TestCase
         $this->assertArrayNotHasKey('confirmation', $tools['echo_message']['_meta']);
         $this->assertSame('required', $tools['delete_post']['_meta']['confirmation'] ?? null);
         $this->assertSame('delete', $tools['delete_post']['_meta']['mode'] ?? null);
+    }
+
+    public function test_modern_clients_discover_and_use_tools_without_a_session(): void
+    {
+        if (! class_exists(Discover::class)) {
+            $this->markTestSkipped('Discovery requires laravel/mcp 1.x.');
+        }
+
+        $user = $this->createUser();
+        $token = $user->createToken('sveda-mcp', ['sveda:mcp'], now()->addHour())->plainTextToken;
+        $meta = [
+            'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities' => (object) [],
+        ];
+        $this->withHeader('MCP-Protocol-Version', '2026-07-28');
+        $this->withHeader('Mcp-Method', 'server/discover');
+        $discovery = $this->mcpJson($token, 'server/discover', ['_meta' => $meta])->assertOk();
+        $this->assertContains('2026-07-28', $discovery->json('result.supportedVersions'));
+        $this->withHeader('Mcp-Method', 'tools/call');
+        $this->withHeader('Mcp-Name', 'echo_message');
+        $call = $this->mcpJson($token, 'tools/call', [
+            '_meta' => $meta,
+            'name' => 'echo_message',
+            'arguments' => ['message' => 'stateless'],
+        ])->assertOk();
+        $this->assertSame('stateless', json_decode($call->json('result.content.0.text'), true)['data']['message']);
     }
 
     /**

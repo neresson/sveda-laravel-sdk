@@ -28,7 +28,7 @@
         "illuminate/contracts": "^12.0 || ^13.0",
         "illuminate/http": "^12.0 || ^13.0",
         "illuminate/support": "^12.0 || ^13.0",
-        "laravel/mcp": "^0.8.2",
+        "laravel/mcp": "^0.8.2 || ^1.0",
         "laravel/sanctum": "^4.0",
         "sveda-ai/php-sdk": "^0.4 || dev-main"
     },
